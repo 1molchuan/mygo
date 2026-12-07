@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -834,5 +835,41 @@ func TestListRowsTakePressesWhenUsed(t *testing.T) {
 		case choose && (sel.Peek() != 1 || presses != 0):
 			t.Errorf("a list choosing rows chose %d and saw %d presses, want row 1 and none", sel.Peek(), presses)
 		}
+	}
+}
+
+// A list lays its rows out at its width, whatever they hold, so a row is
+// measured only for its height there, not for its content's widths: a
+// row holding a paragraph that grows costs no more than one whose style
+// fills the list's width (#2995).
+func TestListRowMeasuredAtListWidth(t *testing.T) {
+	const piece = "a few more words of the paragraph "
+	grow := func(row style.Attr) (Stats, float32) {
+		text := NewSignal(strings.Repeat(piece, 100))
+		tt := NewTester(func() {
+			List(func() []int { return []int{0} }, func(i int) int { return i }, func(int, ListRow) {
+				Text(text.Get).Label("para")
+			}).RowStyle(row).Style(style.Grow(1))
+		}, 600, 400)
+		tt.Frame()
+		before := tt.Stats()
+		for range 20 {
+			text.Set(text.Peek() + piece)
+			tt.Frame()
+		}
+		after := tt.Stats()
+		return Stats{
+			Frames:   after.Frames - before.Frames,
+			Measured: after.Measured - before.Measured,
+			Shaped:   after.Shaped - before.Shaped,
+		}, tt.e.absRect(tt.find("para")).H
+	}
+	plain, plainH := grow(style.Attr{})
+	wide, wideH := grow(style.Width(style.Fill))
+	if plain.Measured > wide.Measured || plain.Shaped > wide.Shaped {
+		t.Errorf("a plain row: measured %d, shaped %d over %d frames; one filling the width: measured %d, shaped %d", plain.Measured, plain.Shaped, plain.Frames, wide.Measured, wide.Shaped)
+	}
+	if plainH != wideH {
+		t.Errorf("the paragraph is %v high in a plain row and %v in one filling the width", plainH, wideH)
 	}
 }

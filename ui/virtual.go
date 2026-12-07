@@ -698,8 +698,9 @@ func (v *virtual[T, K]) full(r *vrow[T, K]) float32 {
 	if v.fixed > 0 {
 		return v.fixed
 	}
-	_, h := v.e.measure(r.node, v.rowWidth(), inf)
-	return h
+	// put lays the row out at rowWidth whatever it holds, so its height
+	// is its height there: its content's widths would go unused (#2995).
+	return v.e.heightAt(r.node, v.rowWidth(), inf)
 }
 
 // put places row r at y in the view, h high.
