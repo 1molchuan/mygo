@@ -668,6 +668,15 @@ func (e *engine) recycle() {
 		if hasAltH {
 			delete(e.altHeight, id)
 		}
+		if x := e.ext[id]; x != nil {
+			// Its layers go with it.
+			if st, ok := x.fx.(*effectState); ok {
+				st.letGo()
+			}
+			if x.fading != nil {
+				x.fading.letGo()
+			}
+		}
 		e.ext[id] = nil
 		e.free = append(e.free, id)
 	}

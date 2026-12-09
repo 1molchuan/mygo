@@ -74,6 +74,7 @@ func (p *Painter) flatten(id nodeID, st *effectState) {
 		st.drawn = false
 		p.e.forgetPaint(id)
 	}
+	st.letGo()
 	st.img, st.bmp = nil, nil
 }
 
