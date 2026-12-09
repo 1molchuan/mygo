@@ -179,13 +179,23 @@ func (motionCode) matrix(e *engine, id nodeID, r Rect) (scene.Affine, bool) {
 	return e.movingMatrix(id, r)
 }
 
+// fades are the styles fadeWith made, by the transition they follow: a
+// Transition made anew is a style the table keeps for good, one more each
+// time a dialog opens.
+var fades = map[*Transition]style.Attr{}
+
 func (motionCode) fadeWith(s *cstyle) (style.Attr, bool) {
 	tr := transitionOf(s)
 	if tr == nil || s.Enter == nil && s.Exit == nil {
 		return style.Attr{}, false
 	}
+	if f, ok := fades[tr]; ok {
+		return f, true
+	}
 	fade := style.Opacity(0)
-	return style.Of(Animate(&Transition{Opacity: true, Animation: tr.Animation}), style.Enter(fade), style.Exit(fade)), true
+	f := style.Of(Animate(&Transition{Opacity: true, Animation: tr.Animation}), style.Enter(fade), style.Exit(fade))
+	fades[tr] = f
+	return f, true
 }
 
 // The properties a transition animates, each a track of the node.
