@@ -448,6 +448,9 @@ type Renderer struct {
 
 	b gpu.Builder
 
+	// idle trims what frames use once the window draws nothing (idle.go).
+	idle idleTrim
+
 	// Frames draw only what changed since the last one, as the swap chain
 	// flips in sequence: DXGI then keeps what its buffers hold, and copies
 	// into the one presented what the last frame changed outside the dirty
@@ -851,6 +854,9 @@ const releaseWait = 2 * time.Second
 
 // Release frees the renderer's GPU objects.
 func (r *Renderer) Release() {
+	if r.idle.timer != nil {
+		r.idle.timer.Stop()
+	}
 	// The thread waiting for the display ends once its wait does.
 	r.refresher.stop()
 	if ended := r.asideEnded; ended != nil {
@@ -1060,6 +1066,9 @@ func (r *Renderer) Render(s *scene.Scene) error {
 	}
 	if err != nil {
 		return err
+	}
+	if drawn {
+		r.rendered()
 	}
 	if !drawn {
 		if !r.presentsUncapped() {
