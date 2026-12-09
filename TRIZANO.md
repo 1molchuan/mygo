@@ -21,6 +21,7 @@ with. Each is one commit, written to be offered upstream as it is.
 | ui: make a dialog's backdrop fade once per transition | all | One style per transition, not one per dialog opened |
 | richtext: tell whether an input method composes in a document's editor | all | `Document.Composing()`, as text inputs have, for a placeholder laid over a rich text editor |
 | windows: take a touch screen as the primary pointer only on a tablet | Windows | A laptop with a touch screen and a mouse is no longer a coarse pointer without hover (Chromium's rule) |
+| ui/editor: show in the context menu the keys the editor runs each command on | all | The editor's own context menu shows the keys of `State.Bindings`, not the defaults |
 
 The Metal patches have only been vetted for `GOOS=darwin`, and the Windows
 ones compiled and run under Linux's tests: measure before relying on them.
