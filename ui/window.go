@@ -302,6 +302,9 @@ type windowHost struct {
 	// the sRGB gamut (see wideHold), until wideUntil.
 	wide      bool
 	wideUntil time.Time
+	// refresh is the refresh rate of the window's screen last told to the
+	// GPU renderer (tellRefresh).
+	refresh float64
 	// wait is what the window's paced frames wait on (displaywait.go),
 	// and frameAt the time the display asked for the frame drawn once it
 	// could take it.
@@ -582,6 +585,7 @@ func (h *windowHost) present(s *scene.Scene) {
 	}
 	h.presents++
 	h.deferred = false
+	h.tellRefresh()
 	if h.render(s) {
 		if d, ok := h.gpu.(deferringRenderer); ok {
 			h.deferred = d.Deferred()
@@ -849,6 +853,7 @@ func (h *windowHost) makeGPU() {
 	}
 	h.gpu, h.gpuSince = r, time.Now()
 	h.wide = false // the renderer draws sRGB until told otherwise
+	h.refresh = 0  // nor knows the screen's refresh rate
 	h.tellOccluded()
 	if p, ok := r.(interface{ SetPost(func(func())) }); ok && h.conn.Post != nil {
 		p.SetPost(h.conn.Post)
@@ -881,6 +886,24 @@ func (h *windowHost) releaseParked() {
 	if h.parked != nil {
 		h.parked.Release()
 		h.parked = nil
+	}
+}
+
+// refreshRenderer is a GPU renderer that keeps as many drawables, each as
+// large as the window, as the refresh rate of its screen needs (Metal's):
+// SetRefreshRate tells it.
+type refreshRenderer interface{ SetRefreshRate(hz float64) }
+
+// tellRefresh tells the GPU renderer the refresh rate of the window's
+// screen as it changes, as the window goes to another screen.
+func (h *windowHost) tellRefresh() {
+	r, ok := h.gpu.(refreshRenderer)
+	if !ok {
+		return
+	}
+	if hz := h.conn.Surface.RefreshRate(); hz != h.refresh {
+		h.refresh = hz
+		r.SetRefreshRate(hz)
 	}
 }
 
