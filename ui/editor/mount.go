@@ -1046,20 +1046,20 @@ func (ed *editor) menu(m *ui.Menu) {
 		}
 	}
 	if ed.o.onDefinition != nil {
-		m.Item(tx.GoToDefinition()).Shortcut(0, ui.KeyF12).OnClick(run(GoToDefinition))
+		ed.shortcut(m.Item(tx.GoToDefinition()), GoToDefinition).OnClick(run(GoToDefinition))
 		m.Separator()
 	}
-	m.Item(tx.Cut()).Shortcut(ui.Cmd, ui.KeyX).Disabled(ro).OnClick(run(Cut))
-	m.Item(tx.Copy()).Shortcut(ui.Cmd, ui.KeyC).OnClick(run(Copy))
-	m.Item(tx.Paste()).Shortcut(ui.Cmd, ui.KeyV).Disabled(ro).OnClick(run(Paste))
+	ed.shortcut(m.Item(tx.Cut()), Cut).Disabled(ro).OnClick(run(Cut))
+	ed.shortcut(m.Item(tx.Copy()), Copy).OnClick(run(Copy))
+	ed.shortcut(m.Item(tx.Paste()), Paste).Disabled(ro).OnClick(run(Paste))
 	m.Separator()
-	m.Item(tx.SelectAll()).Shortcut(ui.Cmd, ui.KeyA).OnClick(run(SelectAll))
+	ed.shortcut(m.Item(tx.SelectAll()), SelectAll).OnClick(run(SelectAll))
 	if !ro {
-		m.Item(tx.ToggleComment()).Shortcut(ui.Cmd, ui.KeySlash).OnClick(run(ToggleComment))
+		ed.shortcut(m.Item(tx.ToggleComment()), ToggleComment).OnClick(run(ToggleComment))
 	}
 	m.Submenu(tx.Selection(), func(m *ui.Menu) {
-		m.Item(tx.SelectNextOccurrence()).Shortcut(ui.Cmd, ui.KeyD).OnClick(run(SelectNext))
-		m.Item(tx.SelectAllOccurrences()).Shortcut(ui.Cmd|ui.Shift, ui.KeyL).OnClick(run(SelectAllMatches))
+		ed.shortcut(m.Item(tx.SelectNextOccurrence()), SelectNext).OnClick(run(SelectNext))
+		ed.shortcut(m.Item(tx.SelectAllOccurrences()), SelectAllMatches).OnClick(run(SelectAllMatches))
 		m.Item(tx.ExpandSelection()).OnClick(run(SelectLarger))
 		m.Item(tx.SplitIntoLines()).Disabled(!has).OnClick(run(SplitSelectionIntoLines))
 	})
@@ -1092,6 +1092,25 @@ func (ed *editor) menu(m *ui.Menu) {
 		m.Separator()
 		ed.o.contextMenu(m)
 	}
+}
+
+// shortcut shows by an item the first key of one stroke the editor runs cmd
+// on, as its bindings have it (State.Bindings before DefaultBindings): an
+// app's binding changes what the menu shows, and a key it takes away shows
+// no more.
+func (ed *editor) shortcut(it *ui.MenuItem, cmd Command) *ui.MenuItem {
+	km := keymap{app: ed.o.bindings, def: defaultCodeBindings()}
+	for _, list := range [][]Binding{km.app, km.def} {
+		for _, b := range list {
+			if b.Command != cmd || b.ThenKey != 0 {
+				continue
+			}
+			if got, _ := km.lookup(nil, b.Mods, b.Key); got != nil && got.Command == cmd {
+				return it.Shortcut(b.Mods, b.Key)
+			}
+		}
+	}
+	return it
 }
 
 // The editor's own options as the input methods read them.
