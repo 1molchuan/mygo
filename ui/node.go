@@ -658,6 +658,12 @@ func (e *engine) recycle() {
 	hasWidest := len(e.widest) > 0
 	hasClips := len(e.clips) > 0
 	hasAltH := len(e.altHeight) > 0
+	// The handlers kept by node outside its side record (touches,
+	// drops, drag sources) go with it, and what they hold: else they
+	// stay until the node is made again and takes the same handler.
+	touchers, _ := e.touches.(*touches)
+	drops := e.madeDrops()
+	drags, _ := e.gesture.(*dragger)
 	if need := len(e.free) + len(e.retired); need > cap(e.free) {
 		f := make([]nodeID, len(e.free), max(cap(e.free)*2, need))
 		copy(f, e.free)
@@ -693,6 +699,19 @@ func (e *engine) recycle() {
 			}
 		}
 		e.ext[id] = nil
+		if touchers != nil {
+			delete(touchers.handlers, id)
+		}
+		if drops != nil {
+			if r, ok := drops.targets[id]; ok {
+				// Its formats may be the last of the window's.
+				drops.formatsDirty = drops.formatsDirty || r.data != nil
+				delete(drops.targets, id)
+			}
+		}
+		if drags != nil {
+			delete(drags.sources, id)
+		}
 		e.free = append(e.free, id)
 	}
 	e.retired = e.retired[:0]
