@@ -461,8 +461,11 @@ type Renderer struct {
 	// under it). pre fetches the drawables of frames following each
 	// other, and pending is a frame waiting for its drawable (present.go).
 	synced, holes bool
-	pre           presenter
-	pending       pendingFrame
+	// drawables is how many drawables the layer keeps at most
+	// (SetRefreshRate).
+	drawables int
+	pre       presenter
+	pending   pendingFrame
 	// post runs a function on the main thread (SetPost), fetched has the
 	// presenter's thread draw pending through it, and wake is what Ready
 	// was given while a frame was pending.
@@ -551,13 +554,11 @@ func New(layer uintptr) (r *Renderer, err error) {
 		// Framebuffer-only lets Apple Silicon compress drawables until a
 		// scene draws backdrop effects that sample from the drawable.
 		send(ml, "setFramebufferOnly:", 1)
-		// Two drawables are too few: on a ProMotion display, frames
-		// waited for one most of each refresh. Three, as Core
-		// Animation makes while a window animates, also let both instance
-		// slots have a frame in flight while the display shows a third.
-		// They cost a frame of memory until the window idles (trim).
+		// Two drawables are too few on a ProMotion display, three on
+		// one of 60 Hz (SetRefreshRate), until the window tells which.
 		if respondsTo(ml, "setMaximumDrawableCount:") {
 			send(ml, "setMaximumDrawableCount:", 3)
+			r.drawables = 3
 		}
 		// Uncapped (MYGO_UNCAPPED), a drawable presents as soon as the
 		// GPU has drawn it, not at the display's next refresh, as
@@ -2066,6 +2067,27 @@ func (r *Renderer) releaseTextures() {
 	r.b.Release()
 	r.b.Classes = r.canSpecialize
 	r.b.Opaque = true // Release empties the builder
+}
+
+// SetRefreshRate has the layer keep the drawables a display of hz needs.
+// Two are too few on a ProMotion display, where frames waited for one most
+// of each refresh: three, as Core Animation makes while a window animates,
+// also let both instance slots have a frame in flight while the display
+// shows a third. On a display of 60 Hz or less two do, and the third, as
+// large as the window, is memory for nothing (52 MB of a 5K window), until
+// the window idles (trim). 0 is a rate the window does not know.
+func (r *Renderer) SetRefreshRate(hz float64) {
+	n := 3
+	if hz > 0 && hz <= 60 {
+		n = 2
+	}
+	if r.drawables == 0 || n == r.drawables {
+		return
+	}
+	// The layer changes once no fetch is in flight.
+	r.pre.wait()
+	pool(func() { send(r.layer, "setMaximumDrawableCount:", uintptr(n)) })
+	r.drawables = n
 }
 
 // trimAfter is how long a window draws nothing before its spare drawables
