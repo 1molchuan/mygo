@@ -234,8 +234,8 @@ type view struct {
 	painterChanged bool
 	// posts is c, for invalidate, which the reader's goroutine calls.
 	posts atomic.Pointer[ui.Context]
-	t              *Terminal
-	c              *ui.Context
+	t     *Terminal
+	c     *ui.Context
 	// root is the view's element, rowEls the elements of its rows, which
 	// rows0 counts, and overlay the element painting over them.
 	root, overlay ui.Element
