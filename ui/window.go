@@ -268,7 +268,11 @@ type windowHost struct {
 	// its frame, as large as the window, and the canvases it drew in memory,
 	// go as the GPU draws again.
 	softDrew bool
-	last     *scene.Scene
+	// softDrawn is when soft last drew, and softTimer what trims it once idle
+	// (trimSoftLater).
+	softDrawn time.Time
+	softTimer *time.Timer
+	last      *scene.Scene
 	// framing tells that the surface asked for the frame being drawn;
 	// unshown that a frame was built outside one (a capture,
 	// plugins/automation's Settle), which the next shows; deferred that
@@ -455,6 +459,11 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 		return false
 	case platform.SurfaceHidden, platform.SurfaceShown:
 		h.tellOccluded()
+		if ev.Kind == platform.SurfaceHidden && h.gpu == nil {
+			// Drawn on the CPU, its frame, as large as the window, goes
+			// while nothing of it shows: the frame after draws it whole.
+			h.soft.Release()
+		}
 		if ev.Kind == platform.SurfaceShown && h.held && !h.occluded() {
 			// What changed out of sight draws now.
 			h.held = false
@@ -583,6 +592,7 @@ func (h *windowHost) present(s *scene.Scene) {
 	}
 	h.softDrew = true
 	damage := h.soft.Render(s)
+	h.trimSoftLater()
 	m := &h.soft.Image
 	if d, ok := h.conn.Surface.(platform.DamageSurface); ok {
 		d.PresentDamage(m.Pix, m.Stride, m.W, m.H, damage)
@@ -590,6 +600,29 @@ func (h *windowHost) present(s *scene.Scene) {
 		h.conn.Surface.PresentPixels(m.Pix, m.Stride, m.W, m.H)
 	}
 	h.refreshPresented()
+}
+
+// softIdle is how long a window drawing on the CPU draws nothing before the
+// scratch its canvases drew in goes, as GPU renderers trim once idle.
+const softIdle = 2 * time.Second
+
+// trimSoftLater has the CPU renderer let go of its canvases' scratch once the
+// window drew nothing for softIdle.
+func (h *windowHost) trimSoftLater() {
+	h.softDrawn = time.Now()
+	if h.softTimer != nil || h.conn.Post == nil {
+		return
+	}
+	var trim func()
+	trim = func() {
+		if since := time.Since(h.softDrawn); since < softIdle {
+			h.softTimer = time.AfterFunc(softIdle-since, func() { h.conn.Post(trim) })
+			return
+		}
+		h.softTimer = nil
+		h.soft.TrimCanvases()
+	}
+	h.softTimer = time.AfterFunc(softIdle, func() { h.conn.Post(trim) })
 }
 
 // ready tells the surface and the window that the first frame reached it.

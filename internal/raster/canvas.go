@@ -58,3 +58,9 @@ func (r *Renderer) drawCanvases(s *scene.Scene) {
 		c.PixVersion = c.Version()
 	})
 }
+
+// TrimCanvases lets go of what drawing canvases keeps from frame to frame:
+// its scratch image, as large as the largest canvas drawn, a window-sized
+// layer's for a dialog's backdrop fading. The next canvas drawn makes it
+// again.
+func (r *Renderer) TrimCanvases() { r.canvas = nil }
