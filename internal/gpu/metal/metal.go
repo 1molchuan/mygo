@@ -2227,7 +2227,10 @@ func (r *Renderer) trim() {
 		msgSetSize(r.layer, sel("setDrawableSize:"), cgSize{1, 1})
 		send(tx, "commit")
 	})
-	r.pre.start(r.layer)
+	// The fetch of a drawable of the new size frees one of the old size
+	// the layer has spare, and only one: the others, but the one it shows,
+	// are fetched and let go at once too, of the new size then.
+	r.pre.cycle(r.layer, r.drawables-2)
 	r.trimmed = true
 }
 
