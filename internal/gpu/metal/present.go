@@ -41,6 +41,9 @@ type presenter struct {
 	fetching bool
 	wake     func()
 	started  bool
+	// spare is how many drawables the next fetch fetches and lets go
+	// besides (cycle).
+	spare int
 }
 
 // qosUserInteractive is QOS_CLASS_USER_INTERACTIVE, the main thread's.
@@ -53,6 +56,17 @@ var (
 	// replace it.
 	nextDrawable = func(layer id) id { return send(layer, "nextDrawable") }
 )
+
+// cycle has the thread fetch the next drawable, and spare more that it
+// lets go at once, which a layer whose drawables changed size makes anew
+// at the new size, freeing those of the old one (trim). The layer keeps
+// the one it shows: spare are the others but the one fetched.
+func (p *presenter) cycle(layer id, spare int) {
+	p.mu.Lock()
+	p.spare = spare
+	p.mu.Unlock()
+	p.start(layer)
+}
 
 // start has the thread fetch the next drawable, unless it is or has one.
 func (p *presenter) start(layer id) {
@@ -89,6 +103,14 @@ func (p *presenter) run() {
 		d := nextDrawable(p.layer)
 		if d != 0 {
 			send(d, "retain")
+		}
+		p.mu.Lock()
+		spare := p.spare
+		p.spare = 0
+		p.mu.Unlock()
+		for range spare {
+			// Autoreleased: back to the layer as the pool goes.
+			nextDrawable(p.layer)
 		}
 		purego.SyscallN(poolPop, pool)
 		p.mu.Lock()
