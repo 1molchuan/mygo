@@ -52,6 +52,9 @@ type Document struct {
 	// shown is the editor made last that shows the document, for
 	// CaretRect and VisibleParagraphs.
 	shown *editor
+	// composing says an input method composes in an editor showing the
+	// document (Composing).
+	composing bool
 }
 
 // docState is what of a document its readers follow.
@@ -60,10 +63,11 @@ type docState struct {
 	anchor, caret       int
 	typing              *Attributes
 	undo, redo          int
+	composing           bool
 }
 
 func (d *Document) state() docState {
-	return docState{d.version, d.selVersion, d.anchor, d.caret, d.typing, len(d.undo), len(d.redo)}
+	return docState{d.version, d.selVersion, d.anchor, d.caret, d.typing, len(d.undo), len(d.redo), d.composing}
 }
 
 // change is a change of a document: the runes from start to oldEnd
@@ -135,6 +139,19 @@ func (d *Document) Text() Text {
 	d.track()
 	defer d.unlock()
 	return d.text
+}
+
+// Composing reports whether an input method composes text in an editor
+// showing the document, as Pinyin before a candidate is chosen: what it
+// composes shows at the caret but is not in the text until committed. A
+// binding, memo or effect reading it runs again as composing starts or
+// ends, as an app's own placeholder over an empty editor makes way for
+// the composition (TextInputElement.Composing tells it of a text input).
+func (d *Document) Composing() bool {
+	d.lock()
+	d.track()
+	defer d.unlock()
+	return d.composing
 }
 
 // Version counts the changes of the document's text.
