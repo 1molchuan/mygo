@@ -189,7 +189,9 @@ type editor struct {
 	// timer of the next turn; active says the window is drawn active.
 	blinkOn     bool
 	blinkCancel func()
-	active      ui.Reader[bool]
+	// blinkSince is when the caret last started blinking (blinkFor).
+	blinkSince time.Time
+	active     ui.Reader[bool]
 
 	// While a drag selecting holds the pointer past the editor's top or
 	// bottom, the text scrolls: dragAt is where the pointer is, and
