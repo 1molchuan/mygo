@@ -732,7 +732,17 @@ func (w *window) message(m uint32, wp, lp uintptr) (uintptr, bool) {
 		}
 		return 0, true
 	case wmShowWindow:
+		was := w.surface != nil && w.surface.Occluded()
 		w.hidden = wp == 0
+		if s := w.surface; s != nil && s.Occluded() != was {
+			// A window hidden, as in the tray, shows nothing as a minimized
+			// one does: its content draws nothing until it shows again.
+			ev := platform.SurfaceEvent{Kind: platform.SurfaceShown}
+			if !was {
+				ev.Kind = platform.SurfaceHidden
+			}
+			s.send(ev)
+		}
 		for _, v := range w.webViews {
 			v.placeEmbedded()
 		}

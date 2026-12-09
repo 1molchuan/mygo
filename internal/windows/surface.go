@@ -519,7 +519,7 @@ func (s *surface) drawNow() {
 // Occluded reports whether nothing of the window shows on screen: while it
 // is minimized. Windows covered by others, or on another virtual desktop,
 // show.
-func (s *surface) Occluded() bool { return s.w.state == sizeMinimized }
+func (s *surface) Occluded() bool { return s.w.state == sizeMinimized || s.w.hidden }
 
 // RefreshRate returns the refresh rate of the monitor showing the window,
 // in its current display mode.
