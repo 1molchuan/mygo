@@ -264,7 +264,11 @@ type windowHost struct {
 	retryAt              time.Time
 	backoff              time.Duration
 	soft                 raster.Renderer
-	last                 *scene.Scene
+	// softDrew tells that soft drew a frame since the GPU renderer last did:
+	// its frame, as large as the window, and the canvases it drew in memory,
+	// go as the GPU draws again.
+	softDrew bool
+	last     *scene.Scene
 	// framing tells that the surface asked for the frame being drawn;
 	// unshown that a frame was built outside one (a capture,
 	// plugins/automation's Settle), which the next shows; deferred that
@@ -569,8 +573,15 @@ func (h *windowHost) present(s *scene.Scene) {
 		if d, ok := h.gpu.(deferringRenderer); ok {
 			h.deferred = d.Deferred()
 		}
+		if h.softDrew {
+			// The first frames, drawn in memory while the device was made
+			// (waitGPU), or those after the GPU went away.
+			h.softDrew = false
+			h.soft.Release()
+		}
 		return
 	}
+	h.softDrew = true
 	damage := h.soft.Render(s)
 	m := &h.soft.Image
 	if d, ok := h.conn.Surface.(platform.DamageSurface); ok {
