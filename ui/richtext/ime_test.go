@@ -99,6 +99,36 @@ func TestComposition(t *testing.T) {
 	}
 }
 
+// Composing follows the composition as it starts and ends, committed or
+// given up, as an app's placeholder over the empty editor would.
+func TestDocumentComposing(t *testing.T) {
+	doc := NewDocument(NewText(""))
+	tt, _ := richTester(t, doc)
+	for _, step := range []struct {
+		compose string
+		want    bool
+	}{{"ni", true}, {"nihao", true}, {"", false}, {"ni", true}} {
+		tt.Compose(step.compose, len(step.compose))
+		if doc.Composing() != step.want {
+			t.Fatalf("composing %q: %v", step.compose, doc.Composing())
+		}
+	}
+	tt.Type("你")
+	if doc.Composing() || doc.Text().String() != "你" {
+		t.Fatalf("committed %q, composing %v", doc.Text().String(), doc.Composing())
+	}
+	// A desktop's input method composes in the editor itself.
+	client(t, tt).SetMarkedText(nil, "a", platform.TextRange{Start: 1, End: 1})
+	if !doc.Composing() {
+		t.Fatal("a desktop's composition did not tell")
+	}
+	client(t, tt).SetMarkedText(nil, "", platform.TextRange{})
+	client(t, tt).UnmarkText()
+	if doc.Composing() {
+		t.Fatal("a desktop's composition given up still tells")
+	}
+}
+
 // A Pinyin input method composes in place of a selection across
 // paragraphs: the selection goes as the composition starts, the
 // candidates' window is placed by the composition's box, and the commit

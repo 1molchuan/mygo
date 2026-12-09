@@ -22,9 +22,14 @@ var (
 	_ ui.TextInputSelectionSetter = (*editor)(nil)
 )
 
-// setCompose sets what is composed, and where its caret is in it.
+// setCompose sets what is composed, and where its caret is in it, telling
+// the readers of Document.Composing as composing starts or ends.
 func (ed *editor) setCompose(s string, caret int) {
 	ed.compose, ed.composeCaret = s, caret
+	d := ed.doc
+	d.lock()
+	d.composing = s != ""
+	d.unlock()
 	ed.composeShown = s
 	if strings.Contains(s, "\n") {
 		// The caret's line shows it whole.
