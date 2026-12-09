@@ -42,8 +42,8 @@ type CursorPaint struct {
 	// says it blinks, which Shown follows.
 	Style             CursorStyle
 	Focused, Blinking bool
-	// Color is the cursor's, and Text that of the text under a block.
-	Color, Text style.Color
+	// Color is the cursor's, and TextColor that of the text under a block.
+	Color, TextColor style.Color
 	// Grid is the grid's box, and CellSize the size of a cell, in DIPs.
 	Grid     ui.Rect
 	CellSize ui.Size
@@ -118,7 +118,7 @@ func (v *view) paintCursor(p *ui.Painter, layer CursorLayer, r ui.Rect) {
 	f(p, CursorPaint{
 		Layer: layer, Shown: shown.W > 0, Cell: cell, Rect: shown,
 		Style: cursorStyleOf(cu.Style), Focused: v.focused, Blinking: cu.Blinking && !v.t.opts.NoBlink,
-		Color: c, Text: text,
+		Color: c, TextColor: text,
 		Grid:     ui.Rect{X: ox, Y: oy, W: float32(v.cols) * cw, H: float32(v.rows) * ch},
 		CellSize: ui.Size{Width: cw, Height: ch},
 		v:        v, ox: ox, oy: oy, cw: cw, ch: ch, base: base,

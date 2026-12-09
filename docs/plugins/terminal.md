@@ -598,7 +598,7 @@ across rows. `CursorPaint` says where the cursor is (`Cell`, and `Rect`,
 what the view's own would fill of it), whether it shows (`Shown` is
 false while it is hidden, blinked off, out of view or composing), its
 `Style`, whether the view is `Focused` and the cursor `Blinking`, its
-`Color` and that of the `Text` under a block, the `Grid` and the
+`Color` and that of the text under a block (`TextColor`), the `Grid` and the
 `CellSize`. `DrawText` paints the text of the cells under a rectangle in
 a color, for the letter under a block the painter moves. A painter that
 animates asks for frames with `p.RepaintNext` until it rests, and reads
@@ -621,7 +621,7 @@ glide := func(p *ui.Painter, c terminal.CursorPaint) {
 	if c.Layer == terminal.CursorUnder {
 		p.Fill(r, c.Color, 2)
 	} else if c.Style == terminal.CursorBlock && c.Focused {
-		c.DrawText(p, r, c.Text)
+		c.DrawText(p, r, c.TextColor)
 	}
 }
 term, _ := terminal.New(terminal.Options{CursorPainter: glide})
