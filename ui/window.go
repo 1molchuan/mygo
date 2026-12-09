@@ -272,7 +272,10 @@ type windowHost struct {
 	// (trimSoftLater).
 	softDrawn time.Time
 	softTimer *time.Timer
-	last      *scene.Scene
+	// hiddenTimer lets the GPU renderer go once nothing of the window has
+	// shown for gpuHiddenFor (releaseGPULater).
+	hiddenTimer *time.Timer
+	last        *scene.Scene
 	// framing tells that the surface asked for the frame being drawn;
 	// unshown that a frame was built outside one (a capture,
 	// plugins/automation's Settle), which the next shows; deferred that
@@ -464,6 +467,7 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 			// while nothing of it shows: the frame after draws it whole.
 			h.soft.Release()
 		}
+		h.releaseGPULater()
 		if ev.Kind == platform.SurfaceShown && h.held && !h.occluded() {
 			// What changed out of sight draws now.
 			h.held = false
@@ -623,6 +627,48 @@ func (h *windowHost) trimSoftLater() {
 		h.soft.TrimCanvases()
 	}
 	h.softTimer = time.AfterFunc(softIdle, func() { h.conn.Post(trim) })
+}
+
+// gpuHiddenFor is how long nothing of a window shows before its GPU
+// renderer goes, its swap chain and textures, and with the last one the
+// device, and what the driver holds for it: tens of MB for a window that
+// waits in the tray (Direct3D's). The frame after, as the first ever, draws on the CPU
+// while the device is made again off the main thread (waitGPU).
+const gpuHiddenFor = 10 * time.Second
+
+// releaseGPULater lets the GPU renderer go once nothing of the window has
+// shown for gpuHiddenFor, and stops waiting to when some of it shows.
+func (h *windowHost) releaseGPULater() {
+	if h.hiddenTimer != nil {
+		h.hiddenTimer.Stop()
+		h.hiddenTimer = nil
+	}
+	if !h.occluded() || h.conn.Post == nil {
+		return
+	}
+	var t *time.Timer
+	t = time.AfterFunc(gpuHiddenFor, func() {
+		h.conn.Post(func() {
+			if h.hiddenTimer != t || h.detached {
+				return
+			}
+			h.hiddenTimer = nil
+			if _, ok := h.gpu.(occludedRenderer); ok || h.gpu == nil {
+				// Metal's gives its drawables back itself, and keeps a
+				// device that costs little: a window a moment covered
+				// does not make it again.
+				return
+			}
+			h.gpu.Release()
+			h.gpu = nil
+			h.gpuTried, h.gpuAsked, h.retryAt = false, false, time.Time{}
+			h.e.markAll(dirtyPaint)
+			h.e.prev.Reset(0, 0, scene.Color{})
+			// The frame shown next draws the window whole.
+			h.held = true
+		})
+	})
+	h.hiddenTimer = t
 }
 
 // ready tells the surface and the window that the first frame reached it.
