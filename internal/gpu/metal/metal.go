@@ -2091,8 +2091,14 @@ func (r *Renderer) SetRefreshRate(hz float64) {
 }
 
 // trimAfter is how long a window draws nothing before its spare drawables
-// go: about when the Metal driver frees its own memory of frames.
-const trimAfter = 2 * time.Second
+// go: about when the Metal driver frees its own memory of frames, or what
+// MYGO_METAL_TRIM sets, as 1s, to measure another.
+var trimAfter = func() time.Duration {
+	if d, err := time.ParseDuration(os.Getenv("MYGO_METAL_TRIM")); err == nil {
+		return d
+	}
+	return 2 * time.Second
+}()
 
 // occludedTrimAfter is that time while nothing of the window shows
 // (SetOccluded), as a background tab, a minimized window or one on
