@@ -27,6 +27,10 @@ var (
 	advapi32 = systemDLL("advapi32.dll")
 	versionD = systemDLL("version.dll")
 	ntdll    = systemDLL("ntdll.dll")
+	powrprof = systemDLL("powrprof.dll")
+
+	procGetAutoRotationState         = user32.NewProc("GetAutoRotationState")
+	procPowerDeterminePlatformRoleEx = powrprof.NewProc("PowerDeterminePlatformRoleEx")
 )
 
 func systemDirectory() string {

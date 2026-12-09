@@ -666,11 +666,20 @@ func (t theme) Preferences() platform.Preferences {
 }
 
 // GetSystemMetrics' metrics of the pointing devices, and the bits of
-// SM_DIGITIZER's.
+// SM_DIGITIZER's; the bits of GetAutoRotationState's AR_STATE that say a
+// display does not turn; and PowerDeterminePlatformRoleEx's roles of a
+// device carried in the hand.
 const (
 	smMousePresent     = 19
 	smDigitizer        = 94
 	smConvertibleSlate = 0x2003
+	smSystemDocked     = 0x2004
+	arNoSensor         = 0x10
+	arNotSupported     = 0x20
+	arLaptop           = 0x80
+	platformRoleV2     = 2
+	roleMobile         = 2
+	roleSlate          = 8
 	nidIntegratedTouch = 0x01
 	nidExternalTouch   = 0x02
 	nidIntegratedPen   = 0x04
@@ -685,7 +694,7 @@ const (
 // tells them on Windows: a mouse (SM_MOUSEPRESENT, which a virtual one
 // sets too) and a pen point finely and hover, a touch screen coarsely,
 // without hovering; with a touch screen, the primary device is the finest
-// but in tablet mode (SM_CONVERTIBLESLATEMODE 0), where it is the touch
+// but on a device used as a tablet (usedAsTablet), where it is the touch
 // screen.
 func pointingDevices() (primary, finest platform.PointerAccuracy, noHover, noneHover bool) {
 	mouse, _, _ := procGetSystemMetrics.Call(smMousePresent)
@@ -703,12 +712,30 @@ func pointingDevices() (primary, finest platform.PointerAccuracy, noHover, noneH
 		finest, noneHover = platform.PointerNone, true
 	}
 	primary, noHover = finest, noneHover
-	if touch && fine {
-		if slate, _, _ := procGetSystemMetrics.Call(smConvertibleSlate); slate == 0 {
-			primary, noHover = platform.PointerCoarse, true
-		}
+	if touch && fine && usedAsTablet() {
+		primary, noHover = platform.PointerCoarse, true
 	}
 	return primary, finest, noHover, noneHover
+}
+
+// usedAsTablet reports whether a device with a touch screen is used as a
+// tablet, as Chromium's base::win::IsDeviceUsedAsATablet tells: not
+// docked, with a display that turns, a mobile or slate platform, and in
+// slate mode. SM_CONVERTIBLESLATEMODE alone is 0 on many laptops with a
+// touch screen that are no convertibles, used with their touchpad.
+func usedAsTablet() bool {
+	if docked, _, _ := procGetSystemMetrics.Call(smSystemDocked); docked != 0 {
+		return false
+	}
+	var rotation uint32
+	if ok, _, _ := procGetAutoRotationState.Call(uintptr(unsafe.Pointer(&rotation))); ok != 0 && rotation&(arNoSensor|arNotSupported|arLaptop) != 0 {
+		return false
+	}
+	if role, _, _ := procPowerDeterminePlatformRoleEx.Call(platformRoleV2); role != roleMobile && role != roleSlate {
+		return false
+	}
+	slate, _, _ := procGetSystemMetrics.Call(smConvertibleSlate)
+	return slate == 0
 }
 
 // preferencesChanged reports whether a WM_SETTINGCHANGE is about the
