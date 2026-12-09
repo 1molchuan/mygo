@@ -19,6 +19,9 @@ with. Each is one commit, written to be offered upstream as it is.
 | metal: let MYGO_METAL_TRIM set how long an idle window waits to trim | macOS | For measuring |
 | ui: let go of the touch, drop and drag handlers of recycled nodes | all | Views no longer stay reachable from handler tables after their nodes are reused |
 | ui: make a dialog's backdrop fade once per transition | all | One style per transition, not one per dialog opened |
+| richtext: tell whether an input method composes in a document's editor | all | `Document.Composing()`, as text inputs have, for a placeholder laid over a rich text editor |
+| windows: take a touch screen as the primary pointer only on a tablet | Windows | A laptop with a touch screen and a mouse is no longer a coarse pointer without hover (Chromium's rule) |
 
 The Metal patches have only been vetted for `GOOS=darwin`, and the Windows
 ones compiled and run under Linux's tests: measure before relying on them.
+The pointer patch has not run on a Windows machine either.
