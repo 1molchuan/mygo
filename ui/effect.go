@@ -454,6 +454,7 @@ func (e *engine) layer(id nodeID) *effectState {
 // dropLayer forgets id's layer once nothing asks for it.
 func (e *engine) dropLayer(id nodeID, st *effectState) {
 	if st.fx == nil && !st.cache && st.blur == 0 {
+		st.letGo()
 		e.x(id).fx = nil
 		if st.drawn {
 			// What is inside painted into the layer, whose scene its
@@ -479,6 +480,17 @@ func (p *Painter) copyLayer(st *effectState) *effectState {
 	}
 	c.fx, c.cache, c.blur, c.group = st.fx, st.cache, st.blur, st.group
 	return c
+}
+
+// letGo tells the renderers that nothing draws the layer's canvas again, so
+// that the next sweep frees its texture rather than wait for the collector
+// to take the canvas: a kept layer's (a Cache's, a group's) texture is as
+// large as the element, the window for a dialog's backdrop fading, and a
+// window drawing nothing sweeps nothing.
+func (st *effectState) letGo() {
+	if st.img != nil {
+		st.img.Transient = true
+	}
 }
 
 // paintLayer paints id at (x, y) through its layer, and reports whether
