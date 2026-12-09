@@ -606,12 +606,15 @@ func (h *windowHost) present(s *scene.Scene) {
 	h.refreshPresented()
 }
 
-// softIdle is how long a window drawing on the CPU draws nothing before the
-// scratch its canvases drew in goes, as GPU renderers trim once idle.
+// softIdle is how long a window drawing on the CPU draws nothing before its
+// frame, as large as the window, and the scratch its canvases drew in go, as
+// GPU renderers trim once idle.
 const softIdle = 2 * time.Second
 
-// trimSoftLater has the CPU renderer let go of its canvases' scratch once the
-// window drew nothing for softIdle.
+// trimSoftLater has the CPU renderer let go of its frame and its canvases'
+// scratch once the window drew nothing for softIdle: the system keeps
+// showing the frame presented last, which each platform copied, and the
+// next frame draws whole.
 func (h *windowHost) trimSoftLater() {
 	h.softDrawn = time.Now()
 	if h.softTimer != nil || h.conn.Post == nil {
@@ -624,7 +627,7 @@ func (h *windowHost) trimSoftLater() {
 			return
 		}
 		h.softTimer = nil
-		h.soft.TrimCanvases()
+		h.soft.Release()
 	}
 	h.softTimer = time.AfterFunc(softIdle, func() { h.conn.Post(trim) })
 }
