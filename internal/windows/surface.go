@@ -3,6 +3,7 @@
 package windows
 
 import (
+	"image"
 	"log"
 	"math"
 	"time"
@@ -183,6 +184,8 @@ type surface struct {
 	// window's own pixels with GDI (PresentPixels), rather than presented
 	// by a GPU renderer's swap chain.
 	pixels bool
+	// shown is the size of the frame GDI last drew whole (PresentDamage).
+	shownW, shownH int
 	// drawn tells that the content's first frame reached the surface
 	// (FirstFrame), and cloaked that DWM keeps the window out of sight
 	// until a frame shows in it (cloak). hiddenFrame tells that the first
@@ -601,6 +604,35 @@ func (s *surface) PresentPixels(pix []byte, stride, width, height int) {
 	if lines == 0 && !s.gdiFailed {
 		s.gdiFailed = true
 		log.Printf("mygo: native UI shows nothing: SetDIBitsToDevice drew no lines of a %dx%d frame", width, height)
+	}
+}
+
+// PresentDamage draws through GDI the parts of a frame that changed since
+// the last, the window keeping the rest: a frame of the CPU renderer costs
+// what it changed to show, not the window's every pixel. A WM_PAINT's frame,
+// one of a new size and one shown through DirectComposition draw whole.
+func (s *surface) PresentDamage(pix []byte, stride, width, height int, damage []image.Rectangle) {
+	if damage == nil || s.paintDC != 0 || s.viaComposition() || width != s.shownW || height != s.shownH {
+		s.PresentPixels(pix, stride, width, height)
+		s.shownW, s.shownH = width, height
+		return
+	}
+	if len(pix) < stride*height {
+		return
+	}
+	s.pixels = true
+	dc, _, _ := procGetDC.Call(s.hwnd)
+	defer procReleaseDC.Call(s.hwnd, dc)
+	for _, r := range damage {
+		r = r.Intersect(image.Rect(0, 0, width, height))
+		if r.Empty() {
+			continue
+		}
+		// The rows of r, as a DIB of their own, of which r's columns draw.
+		bi := bitmapInfoHeader{Width: int32(stride / 4), Height: -int32(r.Dy()), Planes: 1, BitCount: 32}
+		bi.Size = uint32(unsafe.Sizeof(bi))
+		procSetDIBitsToDevice.Call(dc, uintptr(r.Min.X), uintptr(r.Min.Y), uintptr(r.Dx()), uintptr(r.Dy()), uintptr(r.Min.X), 0, 0, uintptr(r.Dy()),
+			uintptr(unsafe.Pointer(&pix[r.Min.Y*stride])), uintptr(unsafe.Pointer(&bi)), 0)
 	}
 }
 
