@@ -1,6 +1,6 @@
 # Patches carried for Trizano
 
-This branch is MyGo `v1.0.0-beta.6` plus the patches below, which
+This branch is MyGo `v1.0.0-beta.10` plus the patches below, which
 [Trizano](https://github.com/1molchuan/Trizano) builds its desktop client
 with. Each is one commit, written to be offered upstream as it is.
 
@@ -22,7 +22,30 @@ with. Each is one commit, written to be offered upstream as it is.
 | richtext: tell whether an input method composes in a document's editor | all | `Document.Composing()`, as text inputs have, for a placeholder laid over a rich text editor |
 | windows: take a touch screen as the primary pointer only on a tablet | Windows | A laptop with a touch screen and a mouse is no longer a coarse pointer without hover (Chromium's rule) |
 | ui/editor: show in the context menu the keys the editor runs each command on | all | The editor's own context menu shows the keys of `State.Bindings`, not the defaults |
+| ui/editor: draw an inlay in a color of its own | all | `Inlay.Color` draws an inlay in its own color, `LineNumber` when zero |
 
 The Metal patches have only been vetted for `GOOS=darwin`, and the Windows
 ones compiled and run under Linux's tests: measure before relying on them.
 The pointer patch has not run on a Windows machine either.
+
+## Moving to a new upstream release
+
+The patches moved from `v1.0.0-beta.6` (tag `v1.0.0-beta.6-trizano.3`) to
+`v1.0.0-beta.10` one by one, each still one commit. None of them is
+covered by `v1.0.0-beta.7` to `v1.0.0-beta.10`, so all are carried. Two
+changed on the way:
+
+- "let a layer's canvas go as the layer goes" met a conflict beside the
+  layer copies a drag draws (#3207), and keeps both.
+- "present only what changed of a frame drawn on the CPU" draws a hidden
+  window's frame, and the next, whole: PresentPixels now keeps a frame
+  drawn in memory while the window is hidden to paint as it shows (#3234),
+  which rectangles drawn into the hidden window would leave stale.
+
+The image blur textures D3D11 now reuses (#3215) are freed with the rest
+by its idle trim. The frame #3234 keeps is a copy a window not shown yet
+holds; one hidden after showing holds its frames and draws none.
+
+### Covered upstream, no longer carried
+
+None so far.
