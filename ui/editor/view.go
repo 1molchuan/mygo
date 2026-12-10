@@ -122,6 +122,7 @@ type inlay struct {
 	text     string
 	kind     int // 0 a hint, 1 a suggestion, inlayNoNewline a diff's mark, inlayTrailing text at a line's end
 	ellipsis string
+	color    style.Color // zero for the theme's LineNumber
 }
 
 // inlayNoNewline is the kind of inlay a diff marks the last line of a
@@ -1689,7 +1690,7 @@ type runColors struct {
 }
 
 // colorsOf makes the colors of l's tokens, by displayed bytes, with
-// inlays muted, and the text replacements show in their Color, else that
+// inlays muted or in their Color, and the text replacements show in their Color, else that
 // of the token they replace.
 func (v *view) colorsOf(l *lineLayout, out *runColors) {
 	out.ends, out.colors = out.ends[:0], out.colors[:0]
@@ -1697,10 +1698,15 @@ func (v *view) colorsOf(l *lineLayout, out *runColors) {
 		out.ends = append(out.ends, l.toDisp(t.End, false))
 		out.colors = append(out.colors, v.theme.TokenColor(t.Kind))
 	}
+	inlays := v.inlaysIn(l.start, l.start+len(l.text))
 	for i, sg := range l.segs {
 		switch sg.kind {
 		case segInlay:
-			out.overlay(sg.disp, sg.disp+segLen(l, i), v.theme.LineNumber)
+			c := v.theme.LineNumber
+			if sg.inlay < len(inlays) && inlays[sg.inlay].color.A != 0 {
+				c = inlays[sg.inlay].color
+			}
+			out.overlay(sg.disp, sg.disp+segLen(l, i), c)
 		case segReplace:
 			if n := segLen(l, i); n > 0 && l.reps[sg.rep].Content == nil {
 				c := l.reps[sg.rep].Color

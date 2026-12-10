@@ -59,6 +59,27 @@ func TestReplacementsText(t *testing.T) {
 	}
 }
 
+// An inlay shows in its Color, else in the theme's LineNumber.
+func TestInlayColor(t *testing.T) {
+	ct := newEditorTest(t, "", "x := 1")
+	faint := style.RGB(200, 200, 200)
+	ct.st.SetInlays([]Inlay{{Offset: 1, Text: ": int", Color: faint}, {Offset: 6, Text: " // end", Trailing: true}})
+	ct.tt.Frame()
+	v := &ct.st.ed.view
+	l := v.line(0)
+	if l.disp != "x: int := 1 // end" {
+		t.Fatalf("displayed %q", l.disp)
+	}
+	var cc runColors
+	v.colorsOf(l, &cc)
+	if got := cc.at(1, style.Color{}); got != faint {
+		t.Errorf("the hint shows in %v", got)
+	}
+	if got := cc.at(len(l.disp)-1, style.Color{}); got != v.theme.LineNumber {
+		t.Errorf("the line's end shows in %v, want %v", got, v.theme.LineNumber)
+	}
+}
+
 // Carets step over what a replacement shows as one character, select it
 // whole, and deleting next to it deletes all of it.
 func TestReplacementsCaretsStepOver(t *testing.T) {
