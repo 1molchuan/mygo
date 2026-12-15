@@ -23,6 +23,7 @@ with. Each is one commit, written to be offered upstream as it is.
 | windows: take a touch screen as the primary pointer only on a tablet | Windows | A laptop with a touch screen and a mouse is no longer a coarse pointer without hover (Chromium's rule) |
 | ui/editor: show in the context menu the keys the editor runs each command on | all | The editor's own context menu shows the keys of `State.Bindings`, not the defaults |
 | ui/editor: draw an inlay in a color of its own | all | `Inlay.Color` draws an inlay in its own color, `LineNumber` when zero |
+| ui: a List keeps its offset as its items run again (#3461) (#3471) | all | Upstream's `b740b2f0`, in `v1.0.0-beta.12`, picked as it is: a list no longer forgets its rows' heights as its items change, which threw a view scrolled by the wheel inside a tall row to the end whenever a row came |
 
 The Metal patches have only been vetted for `GOOS=darwin`, and the Windows
 ones compiled and run under Linux's tests: measure before relying on them.
@@ -48,4 +49,6 @@ holds; one hidden after showing holds its frames and draws none.
 
 ### Covered upstream, no longer carried
 
-None so far.
+None so far. "a List keeps its offset as its items run again" is upstream's
+own commit, picked ahead of its release: a branch from `v1.0.0-beta.12` or
+later has it already.
